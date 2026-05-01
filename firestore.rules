@@ -1,0 +1,251 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ==========================================
+    // 0. GLOBAL SAFETY NET
+    // ==========================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ==========================================
+    // 1. GLOBAL HELPERS
+    // ==========================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Token-based Admin check for list operations (no DB read)
+    function isTokenAdmin() {
+      return isVerified() && request.auth.token.email in [
+        "boresdasilval@gmail.com", 
+        "primextechnology258@gmail.com", 
+        "boresdasilvaluanda258@gmail.com"
+      ];
+    }
+
+    // Database-based Admin/Moderator check (single DB read per query)
+    function isAdmin() {
+      return isTokenAdmin() || (isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['ADMIN', 'SUPER_ADMIN']);
+    }
+
+    function isSuperAdmin() {
+      return isTokenAdmin() || (isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'SUPER_ADMIN');
+    }
+
+    function isModerator() {
+      return isAdmin() || (isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'MODERATOR');
+    }
+
+    // ==========================================
+    // 2. VALIDATION BLUEPRINTS
+    // ==========================================
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['id', 'name', 'email', 'role']) &&
+             data.keys().size() >= 4 &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.id is string && data.id.size() > 0 &&
+             data.email is string && data.email.size() > 0 &&
+             data.role in ['CUSTOMER', 'VENDOR', 'ADMIN', 'MODERATOR', 'SUPPORT', 'SUPER_ADMIN'] &&
+             (!('balance' in data) || data.balance is number) &&
+             (!('status' in data) || data.status in ['active', 'suspended', 'banned']);
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll(['title', 'price', 'category', 'vendorId', 'status']) &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
+             data.price is number && data.price >= 0 &&
+             data.category is string &&
+             data.vendorId is string &&
+             data.status in ['pending', 'approved', 'rejected', 'active'];
+    }
+
+    function isValidAdminTask(data) {
+      return data.keys().hasAll(['title', 'status', 'assignedToId', 'assignedById', 'createdAt']) &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
+             data.status in ['pending', 'in_progress', 'completed', 'rejected'] &&
+             data.assignedToId is string &&
+             data.assignedById is string;
+    }
+
+    function isValidComment(data) {
+      return data.keys().hasAll(['productId', 'userId', 'content', 'rating', 'status']) &&
+             data.content is string && data.content.size() > 0 && data.content.size() < 1000 &&
+             data.rating is number && data.rating >= 0 && data.rating <= 5 &&
+             data.status in ['pending', 'approved', 'rejected', 'flagged'];
+    }
+
+    function isValidAffiliateRequest(data) {
+      return data.keys().hasAll(['productId', 'vendorId', 'requesterId', 'status', 'createdAt']) &&
+             data.status in ['pending', 'approved', 'rejected'] &&
+             data.createdAt == request.time;
+    }
+
+    // ==========================================
+    // 3. COLLECTION RULES
+    // ==========================================
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && (request.auth.uid == userId || isModerator());
+      allow list: if isModerator();
+      
+      allow create: if isSignedIn() && isValidId(userId) && userId == request.auth.uid && 
+                    isValidUser(incoming()) && incoming().role == 'CUSTOMER';
+      
+      allow update: if isSignedIn() && (
+        // Action: Self Update (Profile & Verification Sync)
+        (request.auth.uid == userId && 
+         incoming().diff(existing()).affectedKeys().hasOnly([
+           'name', 'avatar', 'phone', 'location', 'bankingData', 
+           'lastActive', 'preferredCurrency', 'verificationStatus', 'isProfileComplete'
+         ]) &&
+         incoming().role == existing().role && incoming().balance == existing().balance) ||
+        // Action: Admin Moderation
+        (isModerator() && 
+         incoming().diff(existing()).affectedKeys().hasOnly(['role', 'status', 'vendorLevel', 'kycStatus'])) ||
+        isSuperAdmin()
+      );
+    }
+
+    match /products/{productId} {
+      allow get: if true;
+      allow list: if resource.data.status == 'approved' || (isSignedIn() && (resource.data.vendorId == request.auth.uid || isModerator()));
+      
+      allow create: if isVerified() && isValidProduct(incoming()) && 
+                    incoming().vendorId == request.auth.uid &&
+                    incoming().status == 'pending' &&
+                    incoming().createdAt == request.time;
+      
+      allow update: if isVerified() && (
+        // Action: Vendor Update
+        (existing().vendorId == request.auth.uid && 
+         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'price', 'promoPrice', 'image', 'category', 'stock', 'niches', 'paymentMethods', 'modules', 'security', 'updatedAt']) &&
+         incoming().status == 'pending' &&
+         incoming().updatedAt == request.time &&
+         incoming().vendorId == existing().vendorId &&
+         incoming().createdAt == existing().createdAt) || 
+        // Action: Admin Moderation
+        (isModerator() && 
+         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'verified', 'isFeatured', 'commissionRate', 'updatedAt']) &&
+         incoming().updatedAt == request.time) ||
+        isSuperAdmin()
+      );
+      
+      allow delete: if isSuperAdmin() || (isVerified() && existing().vendorId == request.auth.uid && existing().get('sales', 0) == 0);
+    }
+
+    match /tasks/{taskId} {
+      allow read: if isModerator() || (isSignedIn() && resource.data.assignedToId == request.auth.uid);
+      allow create: if isModerator() && isValidAdminTask(incoming()) && incoming().createdAt == request.time;
+      allow update: if (isModerator() || (isSignedIn() && existing().assignedToId == request.auth.uid)) && 
+                    isValidAdminTask(incoming()) && (
+        // Action: Update Status
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt', 'description', 'title', 'priority', 'dueDate']) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().assignedToId == existing().assignedToId
+      );
+      allow delete: if isModerator();
+    }
+
+    match /comments/{commentId} {
+      allow read: if resource.data.status == 'approved' || isModerator() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isVerified() && isValidComment(incoming()) && incoming().userId == request.auth.uid && incoming().status == 'pending' && incoming().createdAt == request.time;
+      allow update: if (isModerator() || (isVerified() && existing().userId == request.auth.uid)) && 
+                    isValidComment(incoming()) && (
+        // Action: Moderator Approval
+        (isModerator() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'flagged'])) ||
+        // Action: User Update (only if pending)
+        (existing().userId == request.auth.uid && existing().status == 'pending' && 
+         incoming().diff(existing()).affectedKeys().hasOnly(['content', 'rating']))
+      ) &&
+      incoming().userId == existing().userId &&
+      incoming().productId == existing().productId &&
+      incoming().createdAt == existing().createdAt;
+      allow delete: if isModerator() || (isVerified() && existing().userId == request.auth.uid);
+    }
+
+    match /affiliate_requests/{requestId} {
+      allow read: if isVerified() && (resource.data.requesterId == request.auth.uid || resource.data.vendorId == request.auth.uid || isModerator());
+      allow create: if isVerified() && isValidAffiliateRequest(incoming()) && incoming().requesterId == request.auth.uid && incoming().status == 'pending';
+      allow update: if isVerified() && (
+        // Action: Vendor Approval/Rejection
+        (existing().vendorId == request.auth.uid && 
+         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'processedAt', 'rejectionReason'])) ||
+        // Action: Admin Moderation
+        (isModerator() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'processedAt'])) ||
+        isSuperAdmin()
+      ) &&
+      incoming().requesterId == existing().requesterId &&
+      incoming().productId == existing().productId &&
+      incoming().createdAt == existing().createdAt;
+    }
+
+    match /orders/{orderId} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isModerator());
+      allow create: if isVerified() && incoming().userId == request.auth.uid;
+      allow update: if isModerator();
+    }
+
+    match /settings/{settingId} {
+      allow read: if true;
+      allow write: if isSuperAdmin();
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isModerator());
+      allow create: if isModerator();
+      allow update: if isSignedIn() && existing().userId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['isRead']);
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    match /withdrawals/{withdrawalId} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isModerator());
+      allow create: if isVerified() && incoming().userId == request.auth.uid;
+      allow update: if isSuperAdmin();
+    }
+
+    match /payments/{paymentId} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isModerator());
+      allow create: if isVerified() && incoming().userId == request.auth.uid;
+      allow update: if isModerator();
+    }
+
+    match /sales/{saleId} {
+      allow read: if isVerified() && (resource.data.affiliateId == request.auth.uid || resource.data.vendorId == request.auth.uid || isModerator());
+      allow write: if isSuperAdmin();
+    }
+
+    match /logs/{logId} {
+      allow read: if isSuperAdmin();
+      allow create: if isSignedIn();
+    }
+
+    match /wishlist/{wishlistId} {
+      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && incoming().userId == request.auth.uid;
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+    }
+    
+    match /transactions/{transactionId} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isModerator());
+      allow write: if isSuperAdmin();
+    }
+  }
+}

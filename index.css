@@ -1,0 +1,90 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
+/* React Quill Dark Mode Fixes */
+.ql-toolbar.ql-snow {
+  border-color: #334155 !important;
+  background-color: #0f172a !important;
+  border-top-left-radius: 0.75rem;
+  border-top-right-radius: 0.75rem;
+}
+
+.ql-container.ql-snow {
+  border-color: #334155 !important;
+  background-color: #020617 !important;
+  border-bottom-left-radius: 0.75rem;
+  border-bottom-right-radius: 0.75rem;
+  min-height: 150px;
+}
+
+.ql-editor {
+  color: white !important;
+  font-family: inherit;
+}
+
+.ql-editor.ql-blank::before {
+  color: #64748b !important;
+  font-style: normal !important;
+}
+
+.ql-snow .ql-stroke {
+  stroke: #94a3b8 !important;
+}
+
+.ql-snow .ql-fill {
+  fill: #94a3b8 !important;
+}
+
+.ql-snow .ql-picker {
+  color: #94a3b8 !important;
+}
+
+.ql-snow .ql-picker-options {
+  background-color: #1e293b !important;
+  border-color: #334155 !important;
+}
+
+/* Custom scrollbar utility */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 10px;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.5s ease-out forwards;
+}

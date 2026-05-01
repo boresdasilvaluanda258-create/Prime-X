@@ -1,0 +1,420 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile and role information",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "role": { "type": "string", "enum": ["CUSTOMER", "VENDOR", "ADMIN", "MODERATOR", "SUPPORT"] },
+        "avatar": { "type": "string" },
+        "balance": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "suspended", "banned"] },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "lastActive": { "type": "string", "format": "date-time" },
+        "vendorLevel": { "type": "string", "enum": ["BEGINNER", "PREMIUM", "VERIFIED"] },
+        "phone": { "type": "string" },
+        "location": {
+          "type": "object",
+          "properties": {
+            "address": { "type": "string" },
+            "city": { "type": "string" },
+            "country": { "type": "string" },
+            "postalCode": { "type": "string" }
+          }
+        },
+        "bankingData": {
+          "type": "object",
+          "properties": {
+            "paypalEmail": { "type": "string", "format": "email" },
+            "mpesaNumber": { "type": "string" },
+            "emolaNumber": { "type": "string" }
+          }
+        },
+        "kycStatus": { "type": "string", "enum": ["not_submitted", "pending", "approved", "rejected"] },
+        "kycDocuments": {
+          "type": "object",
+          "properties": {
+            "idFront": { "type": "string" },
+            "idBack": { "type": "string" },
+            "selfie": { "type": "string" },
+            "proofOfAddress": { "type": "string" }
+          }
+        },
+        "isProfileComplete": { "type": "boolean" },
+        "preferredCurrency": { "type": "string", "enum": ["MZN", "USD", "EUR"] }
+      },
+      "required": ["id", "name", "email", "role"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Marketplace product details",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "price": { "type": "number" },
+        "promoPrice": { "type": "number" },
+        "category": { "type": "string" },
+        "vendorId": { "type": "string" },
+        "vendorName": { "type": "string" },
+        "image": { "type": "string" },
+        "rating": { "type": "number" },
+        "sales": { "type": "integer" },
+        "reviews": { "type": "integer" },
+        "commissionRate": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "active"] },
+        "verified": { "type": "boolean", "description": "Whether the product is verified by the platform" },
+        "isFeatured": { "type": "boolean" },
+        "stock": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "niches": { "type": "array", "items": { "type": "string" } },
+        "paymentMethods": { "type": "array", "items": { "type": "string" } },
+        "modules": { "type": "array" },
+        "security": {
+          "type": "object",
+          "properties": {
+            "downloadLimit": { "type": "integer" },
+            "linkExpiryHours": { "type": "integer" },
+            "requirePayment": { "type": "boolean" }
+          }
+        }
+      },
+      "required": ["title", "price", "category", "vendorId", "status"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Purchase order details",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "items": { "type": "array" },
+        "total": { "type": "number" },
+        "status": { "type": "string", "enum": ["PENDING", "PAID", "SHIPPED", "DELIVERED", "CANCELLED", "REFUNDED"] },
+        "paymentMethod": { "type": "string" },
+        "reference": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "expiresAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "total", "status", "createdAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Financial transaction log",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "type": { "type": "string", "enum": ["sale", "withdrawal", "refund", "commission"] },
+        "amount": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "completed", "failed"] },
+        "description": { "type": "string" },
+        "reference": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "type", "amount", "status", "createdAt"]
+    },
+    "Withdrawal": {
+      "title": "Withdrawal",
+      "description": "User withdrawal request",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "amount": { "type": "number" },
+        "method": { "type": "string" },
+        "accountDetails": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "processing", "completed", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "processedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "amount", "status", "createdAt"]
+    },
+    "SystemLog": {
+      "title": "SystemLog",
+      "description": "System activity and security log",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "action": { "type": "string" },
+        "details": { "type": "string" },
+        "category": { "type": "string", "enum": ["auth", "finance", "moderation", "system"] },
+        "ipAddress": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "action", "category", "timestamp"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "User notification",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "type": { "type": "string", "enum": ["info", "success", "warning", "error"] },
+        "isRead": { "type": "boolean" },
+        "link": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "title", "message", "type", "isRead", "createdAt"]
+    },
+    "AdminTask": {
+      "title": "AdminTask",
+      "description": "Task assigned to administrators",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "assignedToId": { "type": "string" },
+        "assignedToName": { "type": "string" },
+        "assignedById": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "in_progress", "completed", "rejected"] },
+        "priority": { "type": "string", "enum": ["low", "medium", "high"] },
+        "dueDate": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "productId": { "type": "string" },
+        "targetUserId": { "type": "string" }
+      },
+      "required": ["id", "assignedToId", "assignedById", "title", "status", "createdAt"]
+    },
+    "WishlistItem": {
+      "title": "WishlistItem",
+      "description": "Product saved by a user",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "productId": { "type": "string" },
+        "productTitle": { "type": "string" },
+        "productImage": { "type": "string" },
+        "productPrice": { "type": "number" },
+        "addedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "productId", "addedAt"]
+    },
+    "AffiliateRequest": {
+      "title": "AffiliateRequest",
+      "description": "Request to become an affiliate for a product",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "productId": { "type": "string" },
+        "productTitle": { "type": "string" },
+        "vendorId": { "type": "string" },
+        "requesterId": { "type": "string" },
+        "requesterName": { "type": "string" },
+        "requesterEmail": { "type": "string", "format": "email" },
+        "requesterProfile": {
+          "type": "object",
+          "properties": {
+            "avatar": { "type": "string" },
+            "phone": { "type": "string" },
+            "location": { "type": "string" },
+            "joinedAt": { "type": "string", "format": "date-time" },
+            "vendorLevel": { "type": "string" },
+            "isProfileComplete": { "type": "boolean" }
+          }
+        },
+        "promotionPlan": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "processedAt": { "type": "string", "format": "date-time" },
+        "rejectionReason": { "type": "string" }
+      },
+      "required": ["productId", "productTitle", "vendorId", "requesterId", "requesterName", "requesterEmail", "promotionPlan", "status", "createdAt"]
+    },
+    "MarketplaceSettings": {
+      "title": "MarketplaceSettings",
+      "description": "Global platform settings",
+      "type": "object",
+      "properties": {
+        "defaultCommissionRate": { "type": "number" },
+        "currency": { "type": "string" },
+        "language": { "type": "string" },
+        "allowManualPayments": { "type": "boolean" },
+        "allowPaypal": { "type": "boolean" },
+        "maintenanceMode": { "type": "boolean" },
+        "maintenanceMessage": { "type": "string" },
+        "maintenanceCountdown": { "type": "string", "format": "date-time" },
+        "minWithdrawalAmount": { "type": "number" },
+        "maxWithdrawalAmount": { "type": "number" },
+        "autoApproveProducts": { "type": "boolean" },
+        "securityAlertsEmail": { "type": "string" },
+        "exchangeRates": {
+          "type": "object",
+          "properties": {
+            "USD": { "type": "number" },
+            "EUR": { "type": "number" }
+          }
+        },
+        "footerLinks": {
+          "type": "object",
+          "properties": {
+            "termsOfUse": { "type": "string" },
+            "privacyPolicy": { "type": "string" },
+            "faq": { "type": "string" },
+            "support": { "type": "string" },
+            "contactEmail": { "type": "string" },
+            "contactPhone": { "type": "string" },
+            "usefulLinks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "title": { "type": "string" },
+                  "url": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "paymentMethodsConfig": {
+          "type": "object",
+          "properties": {
+            "emola": {
+              "type": "object",
+              "properties": {
+                "number": { "type": "string" },
+                "accountHolder": { "type": "string" }
+              }
+            },
+            "mpesa": {
+              "type": "object",
+              "properties": {
+                "number": { "type": "string" },
+                "accountHolder": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "ProductComment": {
+      "title": "ProductComment",
+      "description": "User reviews and comments on products",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "productId": { "type": "string" },
+        "vendorId": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "userAvatar": { "type": "string" },
+        "content": { "type": "string" },
+        "rating": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "flagged"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "replies": { "type": "array" }
+      },
+      "required": ["productId", "vendorId", "userId", "userName", "content", "rating", "status", "createdAt"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Payment details for manual verification",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "orderId": { "type": "string" },
+        "reference": { "type": "string" },
+        "method": { "type": "string" },
+        "transactionCode": { "type": "string" },
+        "senderPhone": { "type": "string" },
+        "proofImage": { "type": "string" },
+        "amountExpected": { "type": "number" },
+        "score": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "waiting_verification", "auto_approved", "manual_review", "paid", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "verifiedAt": { "type": "string", "format": "date-time" },
+        "verifiedBy": { "type": "string" }
+      },
+      "required": ["orderId", "reference", "method", "transactionCode", "amountExpected", "status", "createdAt"]
+    },
+    "Sale": {
+      "title": "Sale",
+      "description": "Affiliate or vendor sale record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "orderId": { "type": "string" },
+        "productId": { "type": "string" },
+        "productName": { "type": "string" },
+        "amount": { "type": "number" },
+        "affiliateCommission": { "type": "number" },
+        "affiliateId": { "type": "string" },
+        "vendorId": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["completed", "pending", "refunded"] }
+      },
+      "required": ["orderId", "productId", "amount", "date", "status"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/products/{productId}": {
+      "schema": "Product",
+      "description": "Marketplace products"
+    },
+    "/orders/{orderId}": {
+      "schema": "Order",
+      "description": "Purchase orders"
+    },
+    "/transactions/{transactionId}": {
+      "schema": "Transaction",
+      "description": "Financial transactions"
+    },
+    "/withdrawals/{withdrawalId}": {
+      "schema": "Withdrawal",
+      "description": "Withdrawal requests"
+    },
+    "/logs/{logId}": {
+      "schema": "SystemLog",
+      "description": "System activity logs"
+    },
+    "/notifications/{notificationId}": {
+      "schema": "Notification",
+      "description": "User notifications"
+    },
+    "/tasks/{taskId}": {
+      "schema": "AdminTask",
+      "description": "Admin tasks"
+    },
+    "/wishlist/{wishlistId}": {
+      "schema": "WishlistItem",
+      "description": "User wishlist items"
+    },
+    "/affiliate_requests/{requestId}": {
+      "schema": "AffiliateRequest",
+      "description": "Affiliate requests for products"
+    },
+    "/settings/{settingId}": {
+      "schema": "MarketplaceSettings",
+      "description": "Platform global settings"
+    },
+    "/comments/{commentId}": {
+      "schema": "ProductComment",
+      "description": "Product reviews and comments"
+    },
+    "/payments/{paymentId}": {
+      "schema": "Payment",
+      "description": "Manual payment records"
+    },
+    "/sales/{saleId}": {
+      "schema": "Sale",
+      "description": "Affiliate and vendor sales"
+    }
+  }
+}
